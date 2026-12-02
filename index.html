@@ -1,0 +1,1066 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PointDict 從零寫起</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+:root{
+  --bg:#f6f5f1; --surface:#ffffff; --surface-2:#efede7; --ink:#1f2328; --muted:#5b616b; --line:#dcd9d1;
+  --accent:#2f5fb3; --accent-soft:#e3ebf8; --warn:#8a5a00; --warn-soft:#fbf0d9; --bad:#a3382a; --bad-soft:#f8e2de;
+  --code-bg:#1e2228; --code-ink:#e6e8eb; --code-dim:#8e96a3;
+  --f-body:"Noto Sans TC","PingFang TC",system-ui,sans-serif; --f-mono:"JetBrains Mono",ui-monospace,Menlo,monospace;
+  color-scheme:light;
+}
+:root[data-theme="dark"]{
+  --bg:#15171a; --surface:#1d2024; --surface-2:#252930; --ink:#e7e9ec; --muted:#a2a9b3; --line:#33383f;
+  --accent:#8db2f2; --accent-soft:#1f2b40; --warn:#f0c062; --warn-soft:#3a2f17; --bad:#f09484; --bad-soft:#3b211d;
+  --code-bg:#0f1114; color-scheme:dark;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:16px;line-height:1.75}
+a{color:var(--accent)}
+code{font-family:var(--f-mono);font-size:.88em;background:var(--surface-2);padding:1px 6px;border-radius:5px;overflow-wrap:anywhere}
+kbd{font-family:var(--f-mono);font-size:.85em;background:var(--surface);border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:0 6px}
+.top{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.top .in{max-width:1080px;margin:0 auto;padding:10px 16px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.top .brand{font-weight:900;margin-right:8px}
+.top a.j{font-size:14px;text-decoration:none;color:var(--muted);padding:4px 10px;border-radius:999px;border:1px solid var(--line);background:var(--surface)}
+.top a.j:hover{color:var(--ink);border-color:var(--accent)}
+#themeBtn{margin-left:auto;font:inherit;font-size:13px;padding:4px 12px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
+main{max-width:1080px;margin:0 auto;padding:0 16px 96px}
+header.hero{padding:48px 0 12px}
+.eyebrow{font-family:var(--f-mono);font-size:12px;letter-spacing:.08em;color:var(--muted);text-transform:uppercase}
+h1{font-size:40px;line-height:1.2;font-weight:900;margin:8px 0 12px;text-wrap:balance}
+.lede{font-size:18px;color:var(--muted);max-width:68ch;margin:0}
+.cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:28px 0 8px}
+@media(max-width:760px){.cards{grid-template-columns:repeat(2,minmax(0,1fr))} h1{font-size:30px}}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.card b{display:block;font-size:24px;font-weight:900;line-height:1.2}
+.card span{font-size:13px;color:var(--muted)}
+h2{font-size:26px;font-weight:900;margin:64px 0 12px;scroll-margin-top:72px;display:flex;gap:12px;align-items:baseline}
+h2 .n{font-family:var(--f-mono);font-size:14px;color:var(--accent);font-weight:600}
+h3{font-size:18px;margin:28px 0 6px}
+p{margin:0 0 12px;max-width:78ch}
+.flow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:16px 0}
+@media(max-width:760px){.flow{grid-template-columns:1fr}}
+.flow div{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px;position:relative}
+.flow div b{display:block;margin-bottom:4px}
+.flow div small{display:block;color:var(--muted);font-size:13.5px;line-height:1.6}
+.flow .k{font-family:var(--f-mono);font-size:12px;color:var(--accent)}
+.step{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin:14px 0;display:grid;grid-template-columns:44px minmax(0,1fr);gap:14px}
+.step>.num{font-family:var(--f-mono);font-weight:600;font-size:20px;color:var(--accent);line-height:1.4}
+.step h3{margin:0 0 6px}
+.step p:last-child{margin-bottom:0}
+ul.t{margin:6px 0 12px;padding-left:20px}
+ul.t li{margin-bottom:4px}
+.codebox{margin:12px 0 4px;border-radius:10px;background:var(--code-bg);color:var(--code-ink);position:relative}
+.codebox pre{margin:0;padding:14px 16px;font-family:var(--f-mono);font-size:13px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
+.codebox .c{color:var(--code-dim)}
+.copy{position:absolute;top:8px;right:8px;font:inherit;font-size:12px;padding:3px 10px;border-radius:6px;border:1px solid #444b55;background:#2a2f37;color:#e6e8eb;cursor:pointer}
+details.src{margin:12px 0 4px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+details.src>summary{cursor:pointer;padding:10px 14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;list-style:none}
+details.src>summary::-webkit-details-marker{display:none}
+details.src>summary::before{content:"▸";color:var(--accent);transition:transform .15s}
+details.src[open]>summary::before{transform:rotate(90deg)}
+details.src>summary code{background:none;padding:0;font-weight:600}
+details.src>summary .meta{color:var(--muted);font-size:13px}
+details.src>summary .copy{position:static;margin-left:auto}
+details.src .codebox{margin:0;border-radius:0 0 10px 10px}
+.note{border-left:4px solid var(--accent);background:var(--accent-soft);padding:10px 14px;border-radius:0 10px 10px 0;margin:12px 0;font-size:15px}
+.warn{border-left:4px solid var(--warn);background:var(--warn-soft);padding:10px 14px;border-radius:0 10px 10px 0;margin:12px 0;font-size:15px}
+table{width:100%;border-collapse:collapse;font-size:15px;margin:10px 0 16px;table-layout:fixed}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top;overflow-wrap:anywhere}
+th{font-size:13px;color:var(--muted);border-bottom-width:2px}
+@media(max-width:640px){table.stack thead{display:none} table.stack tr{display:block;border-bottom:1px solid var(--line);padding:8px 0} table.stack td{display:block;border:0;padding:2px 0} table.stack td:first-child{font-weight:700}}
+.ok{color:#2f7a4d;font-weight:700} :root[data-theme="dark"] .ok{color:#7cc79d}
+.no{color:var(--warn);font-weight:700}
+footer{margin-top:72px;padding-top:16px;border-top:1px solid var(--line);font-size:13px;color:var(--muted)}
+</style>
+</head>
+<body>
+<nav class="top" aria-label="跳轉"><div class="in">
+  <span class="brand">📖 PointDict</span>
+  <a class="j" href="#how">原理</a>
+  <a class="j" href="#prep">準備</a>
+  <a class="j" href="#fast">懶人包</a>
+  <a class="j" href="#files">逐檔說明</a>
+  <a class="j" href="#install">編譯安裝</a>
+  <a class="j" href="#perm">權限</a>
+  <a class="j" href="#trouble">疑難排解</a>
+  <a class="j" href="#more">可以再加</a>
+  <button id="themeBtn" type="button">深色模式</button>
+</div></nav>
+
+<main>
+<header class="hero">
+  <div class="eyebrow">macOS · Swift · 從零寫起</div>
+  <h1>PointDict：螢幕上任何英文，指著就能查中文</h1>
+  <p class="lede">按住 <kbd>⌥</kbd> 點英文單字，或游標指著按 <kbd>⌃</kbd><kbd>⌥</kbd><kbd>D</kbd>，旁邊就跳出「譯典通英漢雙向字典」的解釋，排版跟系統內建的「查詢」一樣。連圖片、掃描 PDF 這種沒辦法選取的文字也查得到。這頁照順序做完，就能在自己的 Mac 上寫好、裝好。</p>
+  <div class="cards">
+    <div class="card"><b>macOS 14+</b><span>實測環境 macOS 26.7.2、M1</span></div>
+    <div class="card"><b>9 個檔案</b><span>約 305 行 Swift，不用裝任何套件</span></div>
+    <div class="card"><b>約 30 分鐘</b><span>大部分時間在等 Xcode 下載</span></div>
+    <div class="card"><b>NT$0</b><span>只用系統內建的字典和 API</span></div>
+  </div>
+</header>
+
+<h2 id="how"><span class="n">01</span>它怎麼運作</h2>
+<p>整個流程分四段，每段用一個系統內建的功能：</p>
+<div class="flow">
+  <div><span class="k">觸發</span><b>⌥ 點擊／⌃⌥D</b><small>⌥ 點擊靠「事件攔截」（event tap）：在系統層攔下滑鼠點擊。⌃⌥D 是一般的全域快捷鍵。</small></div>
+  <div><span class="k">讀字 · 第一招</span><b>輔助使用 API</b><small>macOS 給螢幕閱讀器用的介面（Accessibility，簡稱 AX），可以問「游標底下是哪個字」。快又準，但有些 App 不支援。</small></div>
+  <div><span class="k">讀字 · 第二招</span><b>截圖＋文字辨識</b><small>AX 讀不到時，截游標周圍 420×90 的小圖，用 Vision 做文字辨識（OCR），挑最靠近游標的那個字。</small></div>
+  <div><span class="k">查字典</span><b>系統字典＋小視窗</b><small>用「辭典」App 背後的 DictionaryServices 查字，拿到字典自己排版好的 HTML，放進小視窗顯示。</small></div>
+</div>
+<div class="note">字典用到的幾個函式是蘋果沒有公開文件的「私有 API」。macOS 一直都有，自己用沒問題，但這種 App 不能上架 App Store。</div>
+
+<h2 id="prep"><span class="n">02</span>準備</h2>
+<div class="step"><div class="num">1</div><div>
+  <h3>裝 Swift 編譯工具</h3>
+  <p>兩種擇一。只要編譯這個 App，第一種就夠了，下載比較小：</p>
+  <div class="codebox"><button class="copy" type="button">複製</button><pre><span class="c"># 只裝命令列工具（約 1 GB）</span>
+xcode-select --install
+<span class="c"># 裝好後確認，應該印出 Apple Swift version 5.9 以上</span>
+swift --version</pre></div>
+  <p>或是從 App Store 裝完整的 Xcode（約 10 GB 以上）。</p>
+</div></div>
+<div class="step"><div class="num">2</div><div>
+  <h3>打開「譯典通英漢雙向字典」</h3>
+  <p>打開「辭典」App → 選單列「辭典」→「設定…」，勾選 <b>譯典通英漢雙向字典</b>。也可以順便勾 <b>牛津英汉汉英词典</b> 當備用。第一次勾選時系統會下載字典，等它下載完。</p>
+  <p>確認方法：在「辭典」App 搜尋 <code>serendipity</code>，上方分頁出現「譯典通英漢雙向字典」就好了。</p>
+</div></div>
+
+<h2 id="fast"><span class="n">03</span>懶人包：一次建好所有檔案</h2>
+<p>打開「終端機」，把下面整段貼上執行，會在 <code>~/projects/point-dict</code> 建好全部 9 個檔案。內容跟下一節逐檔說明的完全一樣。想一個一個看懂再建的話，跳過這段，直接看下一節。</p>
+<details class="src"><summary><code>建立全部檔案</code><span class="meta">一段指令，約 393 行</span><button class="copy" type="button">複製</button></summary>
+<div class="codebox"><pre>mkdir -p ~/projects/point-dict/Sources/PointDict
+cd ~/projects/point-dict
+
+cat &gt; Package.swift &lt;&lt;&#x27;PDEOF&#x27;
+// swift-tools-version:5.9
+import PackageDescription
+
+let package = Package(
+    name: &quot;PointDict&quot;,
+    platforms: [.macOS(.v14)],
+    targets: [
+        .executableTarget(name: &quot;PointDict&quot;, path: &quot;Sources/PointDict&quot;)
+    ]
+)
+PDEOF
+
+cat &gt; Sources/PointDict/main.swift &lt;&lt;&#x27;PDEOF&#x27;
+import AppKit
+
+let app = NSApplication.shared
+let delegate = AppDelegate()
+app.delegate = delegate
+app.setActivationPolicy(.accessory)   // 只在選單列出現，不佔 Dock
+app.run()
+PDEOF
+
+cat &gt; Sources/PointDict/HotKey.swift &lt;&lt;&#x27;PDEOF&#x27;
+import Carbon
+
+/// 用 Carbon 註冊全域熱鍵 ⌃⌥D。不需要任何權限。
+final class HotKey {
+    private var ref: EventHotKeyRef?
+    private static var handler: (() -&gt; Void)?
+
+    func register(_ action: @escaping () -&gt; Void) {
+        HotKey.handler = action
+        var type = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
+        InstallEventHandler(GetApplicationEventTarget(), { _, _, _ in
+            HotKey.handler?()
+            return noErr
+        }, 1, &amp;type, nil, nil)
+        let id = EventHotKeyID(signature: OSType(0x5044_4354), id: 1) // &#x27;PDCT&#x27;
+        RegisterEventHotKey(UInt32(kVK_ANSI_D), UInt32(controlKey | optionKey), id,
+                            GetApplicationEventTarget(), 0, &amp;ref)
+    }
+}
+PDEOF
+
+cat &gt; Sources/PointDict/OptionClickTap.swift &lt;&lt;&#x27;PDEOF&#x27;
+import CoreGraphics
+import Foundation
+
+/// 攔截「只按住 ⌥ 的滑鼠左鍵」。要放在 HID 層（.cghidEventTap），選單列的點擊才收得到。
+/// handler 回傳 true 代表已處理，這次點擊不會傳給底下的 App。
+final class OptionClickTap {
+    private var port: CFMachPort?
+    private var handler: ((CGPoint) -&gt; Bool)?
+
+    func start(_ handler: @escaping (CGPoint) -&gt; Bool) {
+        self.handler = handler
+        let mask = CGEventMask(1 &lt;&lt; CGEventType.leftMouseDown.rawValue)
+        let me = Unmanaged.passUnretained(self).toOpaque()
+        port = CGEvent.tapCreate(tap: .cghidEventTap, place: .headInsertEventTap, options: .defaultTap,
+                                 eventsOfInterest: mask, callback: { _, type, event, refcon in
+            let me = Unmanaged&lt;OptionClickTap&gt;.fromOpaque(refcon!).takeUnretainedValue()
+            // 系統覺得我們太慢時會停用 tap，要自己重新打開
+            if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
+                if let p = me.port { CGEvent.tapEnable(tap: p, enable: true) }
+                return Unmanaged.passUnretained(event)
+            }
+            let flags = event.flags.intersection([.maskAlternate, .maskCommand, .maskControl, .maskShift])
+            guard flags == .maskAlternate else { return Unmanaged.passUnretained(event) }
+            return me.handler?(event.location) == true ? nil : Unmanaged.passUnretained(event)
+        }, userInfo: me)
+        guard let port else { NSLog(&quot;PointDict: 建立 event tap 失敗，請到「輔助使用」打開權限&quot;); return }
+        CFRunLoopAddSource(CFRunLoopGetMain(), CFMachPortCreateRunLoopSource(nil, port, 0), .commonModes)
+        CGEvent.tapEnable(tap: port, enable: true)
+    }
+}
+PDEOF
+
+cat &gt; Sources/PointDict/TextAtPoint.swift &lt;&lt;&#x27;PDEOF&#x27;
+import ApplicationServices
+import Foundation
+
+/// 第一招：用「輔助使用」API 直接讀游標下的文字。快又準，但不是每個 App 都支援。
+enum TextAtPoint {
+    static func word(at point: CGPoint) -&gt; String? {
+        let system = AXUIElementCreateSystemWide()
+        var el: AXUIElement?
+        guard AXUIElementCopyElementAtPosition(system, Float(point.x), Float(point.y), &amp;el) == .success,
+              let el else { return nil }
+
+        // 問這個元件：螢幕上這個點是第幾個字元？
+        var p = point
+        guard let pointValue = AXValueCreate(.cgPoint, &amp;p) else { return nil }
+        var rangeRef: CFTypeRef?
+        guard AXUIElementCopyParameterizedAttributeValue(el, kAXRangeForPositionParameterizedAttribute as CFString,
+                                                         pointValue, &amp;rangeRef) == .success,
+              let rangeRef, CFGetTypeID(rangeRef) == AXValueGetTypeID() else { return nil }
+        var hit = CFRange()
+        AXValueGetValue(rangeRef as! AXValue, .cfRange, &amp;hit)
+
+        // 取前後各 40 個字元，再從中間找出完整的單字
+        var window = CFRange(location: max(0, hit.location - 40), length: 80)
+        guard let windowValue = AXValueCreate(.cfRange, &amp;window) else { return nil }
+        var strRef: CFTypeRef?
+        guard AXUIElementCopyParameterizedAttributeValue(el, kAXStringForRangeParameterizedAttribute as CFString,
+                                                         windowValue, &amp;strRef) == .success,
+              let text = strRef as? String else { return nil }
+        return WordPicker.word(in: text, around: hit.location - window.location)
+    }
+}
+
+enum WordPicker {
+    /// 從 index 往左右延伸，只收英文字母、撇號和連字號。
+    static func word(in text: String, around index: Int) -&gt; String? {
+        let chars = Array(text)
+        guard !chars.isEmpty else { return nil }
+        let i = min(max(index, 0), chars.count - 1)
+        func ok(_ c: Character) -&gt; Bool { c.isASCII &amp;&amp; (c.isLetter || c == &quot;&#x27;&quot; || c == &quot;-&quot;) }
+        guard ok(chars[i]) else { return nil }
+        var s = i, e = i
+        while s &gt; 0, ok(chars[s - 1]) { s -= 1 }
+        while e &lt; chars.count - 1, ok(chars[e + 1]) { e += 1 }
+        let w = String(chars[s...e]).trimmingCharacters(in: CharacterSet(charactersIn: &quot;&#x27;-&quot;))
+        return w.count &gt;= 2 ? w : nil
+    }
+}
+PDEOF
+
+cat &gt; Sources/PointDict/OCR.swift &lt;&lt;&#x27;PDEOF&#x27;
+import AppKit
+import ScreenCaptureKit
+import Vision
+
+/// 第二招：讀不到文字（圖片、PDF 掃描檔、遊戲畫面）時，截游標周圍一小塊做文字辨識。
+enum OCR {
+    static let size = CGSize(width: 420, height: 90)
+
+    static func word(at point: CGPoint) async -&gt; String? {
+        guard let image = await capture(around: point) else { return nil }
+        return recognize(image)
+    }
+
+    /// point 是螢幕座標（左上角為原點，跟滑鼠事件同一套）
+    static func capture(around point: CGPoint) async -&gt; CGImage? {
+        guard let content = try? await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true),
+              let display = content.displays.first(where: { $0.frame.contains(point) }) else { return nil }
+        let rect = CGRect(x: point.x - size.width / 2 - display.frame.minX,
+                          y: point.y - size.height / 2 - display.frame.minY,
+                          width: size.width, height: size.height)
+        let config = SCStreamConfiguration()
+        config.sourceRect = rect
+        let scale = NSScreen.screens.first { $0.frame.width == display.frame.width }?.backingScaleFactor ?? 2
+        config.width = Int(size.width * scale)
+        config.height = Int(size.height * scale)
+        config.showsCursor = false
+        let filter = SCContentFilter(display: display, excludingWindows: [])
+        return try? await SCScreenshotManager.captureImage(contentFilter: filter, configuration: config)
+    }
+
+    /// 截圖的正中央就是游標位置，找出框住中心點（或離中心最近）的那個英文字。
+    static func recognize(_ image: CGImage) -&gt; String? {
+        let request = VNRecognizeTextRequest()
+        request.recognitionLevel = .accurate
+        request.recognitionLanguages = [&quot;en-US&quot;]
+        request.usesLanguageCorrection = false
+        try? VNImageRequestHandler(cgImage: image).perform([request])
+
+        let center = CGPoint(x: 0.5, y: 0.5)
+        var best: (word: String, distance: CGFloat)?
+        for observation in request.results ?? [] {
+            guard let candidate = observation.topCandidates(1).first else { continue }
+            let text = candidate.string
+            text.enumerateSubstrings(in: text.startIndex..., options: .byWords) { sub, range, _, _ in
+                guard let sub, let box = try? candidate.boundingBox(for: range)?.boundingBox else { return }
+                let d = box.contains(center) ? 0 : hypot(box.midX - center.x, box.midY - center.y)
+                if best == nil || d &lt; best!.distance { best = (sub, d) }
+            }
+        }
+        guard let best, best.distance &lt; 0.15 else { return nil }
+        return WordPicker.word(in: best.word, around: best.word.count / 2)
+    }
+}
+PDEOF
+
+cat &gt; Sources/PointDict/Dictionary.swift &lt;&lt;&#x27;PDEOF&#x27;
+import CoreServices
+import Foundation
+
+// 系統「辭典」App 用的函式。蘋果沒有公開文件（私有 API），但 macOS 一直都有，
+// 用 @_silgen_name 直接宣告就能呼叫。只能自己用，不能上架 App Store。
+@_silgen_name(&quot;DCSCopyAvailableDictionaries&quot;)
+private func DCSCopyAvailableDictionaries() -&gt; Unmanaged&lt;CFSet&gt;?
+@_silgen_name(&quot;DCSDictionaryGetName&quot;)
+private func DCSDictionaryGetName(_ dictionary: DCSDictionary) -&gt; Unmanaged&lt;CFString&gt;?
+@_silgen_name(&quot;DCSCopyRecordsForSearchString&quot;)
+private func DCSCopyRecordsForSearchString(_ dictionary: DCSDictionary, _ string: CFString,
+                                           _ a: UnsafeRawPointer?, _ b: UnsafeRawPointer?) -&gt; Unmanaged&lt;CFArray&gt;?
+@_silgen_name(&quot;DCSRecordCopyData&quot;)
+private func DCSRecordCopyData(_ record: CFTypeRef, _ version: Int) -&gt; Unmanaged&lt;CFString&gt;?
+@_silgen_name(&quot;DCSRecordGetHeadword&quot;)
+private func DCSRecordGetHeadword(_ record: CFTypeRef) -&gt; Unmanaged&lt;CFString&gt;?
+
+enum Dictionary {
+    /// 依序找第一個有啟用的字典（要先在「辭典」App 的設定裡勾選）
+    static let preferred = [&quot;譯典通英漢雙向字典&quot;, &quot;牛津英汉汉英词典&quot;]
+
+    /// 每次都重新找字典：磁碟快滿時系統可能把字典檔清掉再重新下載，位置會變
+    static func current() -&gt; DCSDictionary? {
+        guard let set = DCSCopyAvailableDictionaries()?.takeRetainedValue() as NSSet? else { return nil }
+        let all = set.allObjects.map { unsafeBitCast($0 as AnyObject, to: DCSDictionary.self) }
+        for name in preferred {
+            if let d = all.first(where: { DCSDictionaryGetName($0)?.takeUnretainedValue() as String? == name }) { return d }
+        }
+        return nil
+    }
+
+    /// 回傳字典自己排好版的 HTML（version 1 會連同字典的 CSS 一起給），排版跟系統「查詢」一樣
+    static func html(for word: String) -&gt; String? {
+        guard let dict = current(),
+              let records = DCSCopyRecordsForSearchString(dict, word as CFString, nil, nil)?
+                .takeRetainedValue() as? [AnyObject] else { return nil }
+        // 只留詞條本身是英文的結果（雙向字典也會用拼音比對到中文詞條）
+        let english = records.filter { r in
+            let head = DCSRecordGetHeadword(r)?.takeUnretainedValue() as String? ?? &quot;&quot;
+            return head.unicodeScalars.allSatisfy { $0.isASCII }
+        }
+        let pages = english.prefix(3).compactMap { DCSRecordCopyData($0, 1)?.takeRetainedValue() as String? }
+        return pages.isEmpty ? nil : pages.joined(separator: &quot;&lt;hr&gt;&quot;)
+    }
+}
+PDEOF
+
+cat &gt; Sources/PointDict/Popup.swift &lt;&lt;&#x27;PDEOF&#x27;
+import AppKit
+import WebKit
+
+/// 游標旁邊的小視窗。按 Esc 或點別的地方就關掉。
+final class Popup: NSObject {
+    private let panel: NSPanel
+    private let web = WKWebView()
+    private var monitor: Any?
+
+    override init() {
+        panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 420, height: 320),
+                        styleMask: [.titled, .closable, .resizable, .utilityWindow, .nonactivatingPanel],
+                        backing: .buffered, defer: true)
+        super.init()
+        panel.title = &quot;PointDict&quot;
+        panel.level = .floating
+        panel.isReleasedWhenClosed = false
+        panel.contentView = web
+    }
+
+    /// point 是螢幕座標（左上角原點）；AppKit 視窗用左下角原點，要翻過來
+    func show(html: String, near point: CGPoint) {
+        web.loadHTMLString(html, baseURL: nil)
+        let screenHeight = NSScreen.screens.first?.frame.height ?? 0
+        var origin = NSPoint(x: point.x + 12, y: screenHeight - point.y - panel.frame.height - 12)
+        if let visible = NSScreen.screens.first(where: { $0.frame.contains(NSPoint(x: point.x, y: screenHeight - point.y)) })?.visibleFrame {
+            origin.x = min(max(origin.x, visible.minX), visible.maxX - panel.frame.width)
+            origin.y = min(max(origin.y, visible.minY), visible.maxY - panel.frame.height)
+        }
+        panel.setFrameOrigin(origin)
+        panel.orderFrontRegardless()
+
+        if monitor == nil {
+            monitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .keyDown]) { [weak self] event in
+                if event.type == .leftMouseDown || event.keyCode == 53 { self?.close() }  // 53 = Esc
+            }
+        }
+    }
+
+    private func close() {
+        panel.orderOut(nil)
+        if let monitor { NSEvent.removeMonitor(monitor) }
+        monitor = nil
+    }
+}
+PDEOF
+
+cat &gt; Sources/PointDict/AppDelegate.swift &lt;&lt;&#x27;PDEOF&#x27;
+import AppKit
+import ApplicationServices
+
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    private var statusItem: NSStatusItem!
+    private let hotKey = HotKey()
+    private let tap = OptionClickTap()
+    private let popup = Popup()
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        statusItem.button?.title = &quot;📖&quot;
+        let menu = NSMenu()
+        menu.addItem(withTitle: &quot;檢查權限&quot;, action: #selector(checkPermissions), keyEquivalent: &quot;&quot;)
+        menu.addItem(.separator())
+        menu.addItem(withTitle: &quot;結束 PointDict&quot;, action: #selector(NSApplication.terminate(_:)), keyEquivalent: &quot;q&quot;)
+        statusItem.menu = menu
+
+        checkPermissions()
+
+        // ⌃⌥D：查游標底下的字
+        hotKey.register { [weak self] in
+            self?.lookUp(at: CGEvent(source: nil)?.location ?? .zero)
+        }
+        // 按住 ⌥ 點單字：AX 讀得到就吃掉這次點擊並查字
+        tap.start { [weak self] point in
+            guard let self else { return false }
+            if let word = TextAtPoint.word(at: point) {
+                DispatchQueue.main.async { self.show(word: word, at: point) }
+                return true
+            }
+            DispatchQueue.main.async { self.lookUpWithOCR(at: point) }
+            return false
+        }
+    }
+
+    @objc func checkPermissions() {
+        let opts = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
+        let ax = AXIsProcessTrustedWithOptions(opts)
+        if !CGPreflightScreenCaptureAccess() { CGRequestScreenCaptureAccess() }
+        NSLog(&quot;PointDict accessibility=\(ax) screen=\(CGPreflightScreenCaptureAccess())&quot;)
+    }
+
+    private func lookUp(at point: CGPoint) {
+        if let word = TextAtPoint.word(at: point) { show(word: word, at: point) }
+        else { lookUpWithOCR(at: point) }
+    }
+
+    private func lookUpWithOCR(at point: CGPoint) {
+        Task { @MainActor in
+            if let word = await OCR.word(at: point) { self.show(word: word, at: point) }
+        }
+    }
+
+    private func show(word: String, at point: CGPoint) {
+        let html = Dictionary.html(for: word) ?? &quot;&lt;p style=&#x27;font:14px -apple-system&#x27;&gt;查不到「\(word)」&lt;/p&gt;&quot;
+        popup.show(html: html, near: point)
+    }
+}
+PDEOF
+
+cat &gt; build.sh &lt;&lt;&#x27;PDEOF&#x27;
+#!/bin/zsh
+# 編譯 PointDict、包成 .app、簽章，然後裝到 /Applications
+set -euo pipefail
+cd &quot;$(dirname &quot;$0&quot;)&quot;
+
+swift build -c release
+
+APP=build/PointDict.app
+rm -rf &quot;$APP&quot;
+mkdir -p &quot;$APP/Contents/MacOS&quot;
+cp .build/release/PointDict &quot;$APP/Contents/MacOS/PointDict&quot;
+
+cat &gt; &quot;$APP/Contents/Info.plist&quot; &lt;&lt;PLIST
+&lt;?xml version=&quot;1.0&quot; encoding=&quot;UTF-8&quot;?&gt;
+&lt;!DOCTYPE plist PUBLIC &quot;-//Apple//DTD PLIST 1.0//EN&quot; &quot;http://www.apple.com/DTDs/PropertyList-1.0.dtd&quot;&gt;
+&lt;plist version=&quot;1.0&quot;&gt;&lt;dict&gt;
+  &lt;key&gt;CFBundleName&lt;/key&gt;&lt;string&gt;PointDict&lt;/string&gt;
+  &lt;key&gt;CFBundleIdentifier&lt;/key&gt;&lt;string&gt;com.freetempo.pointdict&lt;/string&gt;
+  &lt;key&gt;CFBundleExecutable&lt;/key&gt;&lt;string&gt;PointDict&lt;/string&gt;
+  &lt;key&gt;CFBundlePackageType&lt;/key&gt;&lt;string&gt;APPL&lt;/string&gt;
+  &lt;key&gt;CFBundleShortVersionString&lt;/key&gt;&lt;string&gt;1.0&lt;/string&gt;
+  &lt;key&gt;LSMinimumSystemVersion&lt;/key&gt;&lt;string&gt;14.0&lt;/string&gt;
+  &lt;key&gt;LSUIElement&lt;/key&gt;&lt;true/&gt;
+&lt;/dict&gt;&lt;/plist&gt;
+PLIST
+
+# 有自簽憑證就用它簽：重編之後系統認得是同一個 App，權限不會掉。
+# 沒有的話退回 ad-hoc 簽章（每次重編都要重開權限）。
+CERT=&quot;PointDict Local Signing&quot;
+if security find-identity -p codesigning | grep -q &quot;$CERT&quot;; then
+  codesign --force --sign &quot;$CERT&quot; &quot;$APP&quot;
+else
+  echo &quot;⚠️  找不到「$CERT」憑證，改用 ad-hoc 簽章&quot;
+  codesign --force --sign - &quot;$APP&quot;
+fi
+
+if [[ &quot;${NO_INSTALL:-}&quot; != 1 ]]; then
+  pkill -x PointDict 2&gt;/dev/null || true
+  rm -rf /Applications/PointDict.app
+  cp -R &quot;$APP&quot; /Applications/
+  open /Applications/PointDict.app
+  echo &quot;✅ 已安裝到 /Applications/PointDict.app&quot;
+fi
+PDEOF
+
+chmod +x build.sh
+echo &quot;✅ 檔案都建好了，接著執行 ./build.sh&quot;</pre></div></details>
+<p>建好之後，跳到 <a href="#install">05 編譯安裝</a>。</p>
+
+<h2 id="files"><span class="n">04</span>逐檔說明</h2>
+<p>先建資料夾：</p>
+<div class="codebox"><button class="copy" type="button">複製</button><pre>mkdir -p ~/projects/point-dict/Sources/PointDict
+cd ~/projects/point-dict</pre></div>
+<p>下面每個檔案都附了完整程式碼，點標題展開，按「複製」貼進同名檔案。存檔位置寫在標題上。</p>
+
+<div class="step"><div class="num">1</div><div>
+  <h3>專案設定 <code>Package.swift</code></h3>
+  <p>用 Swift Package Manager（Swift 內建的專案管理工具）就不用開 Xcode 專案。這裡只宣告一個可執行檔，最低支援 macOS 14，因為截圖用的 ScreenCaptureKit 從 14 才有單張截圖的功能。</p>
+  <details class="src"><summary><code>Package.swift</code><span class="meta">10 行</span><button class="copy" type="button">複製</button></summary><div class="codebox"><pre>// swift-tools-version:5.9
+import PackageDescription
+
+let package = Package(
+    name: &quot;PointDict&quot;,
+    platforms: [.macOS(.v14)],
+    targets: [
+        .executableTarget(name: &quot;PointDict&quot;, path: &quot;Sources/PointDict&quot;)
+    ]
+)
+</pre></div></details>
+</div></div>
+
+<div class="step"><div class="num">2</div><div>
+  <h3>程式進入點 <code>main.swift</code></h3>
+  <p>啟動 App，設成 <code>.accessory</code>：只在選單列放一個 📖 圖示，不出現在 Dock。</p>
+  <details class="src"><summary><code>Sources/PointDict/main.swift</code><span class="meta">7 行</span><button class="copy" type="button">複製</button></summary><div class="codebox"><pre>import AppKit
+
+let app = NSApplication.shared
+let delegate = AppDelegate()
+app.delegate = delegate
+app.setActivationPolicy(.accessory)   // 只在選單列出現，不佔 Dock
+app.run()
+</pre></div></details>
+</div></div>
+
+<div class="step"><div class="num">3</div><div>
+  <h3>快捷鍵 <code>HotKey.swift</code></h3>
+  <p>用 Carbon（macOS 很早就有的系統框架）註冊全域快捷鍵 <kbd>⌃</kbd><kbd>⌥</kbd><kbd>D</kbd>。這個方法不需要任何權限，在任何 App 裡都按得到。</p>
+  <details class="src"><summary><code>Sources/PointDict/HotKey.swift</code><span class="meta">19 行</span><button class="copy" type="button">複製</button></summary><div class="codebox"><pre>import Carbon
+
+/// 用 Carbon 註冊全域熱鍵 ⌃⌥D。不需要任何權限。
+final class HotKey {
+    private var ref: EventHotKeyRef?
+    private static var handler: (() -&gt; Void)?
+
+    func register(_ action: @escaping () -&gt; Void) {
+        HotKey.handler = action
+        var type = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
+        InstallEventHandler(GetApplicationEventTarget(), { _, _, _ in
+            HotKey.handler?()
+            return noErr
+        }, 1, &amp;type, nil, nil)
+        let id = EventHotKeyID(signature: OSType(0x5044_4354), id: 1) // &#x27;PDCT&#x27;
+        RegisterEventHotKey(UInt32(kVK_ANSI_D), UInt32(controlKey | optionKey), id,
+                            GetApplicationEventTarget(), 0, &amp;ref)
+    }
+}
+</pre></div></details>
+</div></div>
+
+<div class="step"><div class="num">4</div><div>
+  <h3>攔截 ⌥ 點擊 <code>OptionClickTap.swift</code></h3>
+  <p>建立事件攔截，只處理「只按著 <kbd>⌥</kbd>、沒有其他修飾鍵」的左鍵點擊。重點有三個：</p>
+  <ul class="t">
+    <li><b>要放在 HID 層</b>（<code>.cghidEventTap</code>，最底層的硬體事件）。放在一般的 session 層，收不到選單列上的點擊。</li>
+    <li><b>查到字才吃掉點擊</b>：回傳 <code>nil</code> 代表這次點擊不會傳給底下的 App；查不到就原樣放行，不影響 ⌥ 點擊原本的功能。</li>
+    <li><b>被停用要自己打開</b>：處理太慢時系統會停用攔截，這時要重新啟用，不然之後就沒反應了。</li>
+  </ul>
+  <details class="src"><summary><code>Sources/PointDict/OptionClickTap.swift</code><span class="meta">30 行</span><button class="copy" type="button">複製</button></summary><div class="codebox"><pre>import CoreGraphics
+import Foundation
+
+/// 攔截「只按住 ⌥ 的滑鼠左鍵」。要放在 HID 層（.cghidEventTap），選單列的點擊才收得到。
+/// handler 回傳 true 代表已處理，這次點擊不會傳給底下的 App。
+final class OptionClickTap {
+    private var port: CFMachPort?
+    private var handler: ((CGPoint) -&gt; Bool)?
+
+    func start(_ handler: @escaping (CGPoint) -&gt; Bool) {
+        self.handler = handler
+        let mask = CGEventMask(1 &lt;&lt; CGEventType.leftMouseDown.rawValue)
+        let me = Unmanaged.passUnretained(self).toOpaque()
+        port = CGEvent.tapCreate(tap: .cghidEventTap, place: .headInsertEventTap, options: .defaultTap,
+                                 eventsOfInterest: mask, callback: { _, type, event, refcon in
+            let me = Unmanaged&lt;OptionClickTap&gt;.fromOpaque(refcon!).takeUnretainedValue()
+            // 系統覺得我們太慢時會停用 tap，要自己重新打開
+            if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
+                if let p = me.port { CGEvent.tapEnable(tap: p, enable: true) }
+                return Unmanaged.passUnretained(event)
+            }
+            let flags = event.flags.intersection([.maskAlternate, .maskCommand, .maskControl, .maskShift])
+            guard flags == .maskAlternate else { return Unmanaged.passUnretained(event) }
+            return me.handler?(event.location) == true ? nil : Unmanaged.passUnretained(event)
+        }, userInfo: me)
+        guard let port else { NSLog(&quot;PointDict: 建立 event tap 失敗，請到「輔助使用」打開權限&quot;); return }
+        CFRunLoopAddSource(CFRunLoopGetMain(), CFMachPortCreateRunLoopSource(nil, port, 0), .commonModes)
+        CGEvent.tapEnable(tap: port, enable: true)
+    }
+}
+</pre></div></details>
+</div></div>
+
+<div class="step"><div class="num">5</div><div>
+  <h3>第一招：直接讀文字 <code>TextAtPoint.swift</code></h3>
+  <p>先問系統「這個座標上是哪個元件」，再問那個元件「這個點是第幾個字元」，最後抓前後各 40 個字元，從中間往左右延伸出完整單字。只收英文字母、撇號和連字號，所以 <code>state-of-the-art</code> 會被當成一個字。</p>
+  <details class="src"><summary><code>Sources/PointDict/TextAtPoint.swift</code><span class="meta">47 行</span><button class="copy" type="button">複製</button></summary><div class="codebox"><pre>import ApplicationServices
+import Foundation
+
+/// 第一招：用「輔助使用」API 直接讀游標下的文字。快又準，但不是每個 App 都支援。
+enum TextAtPoint {
+    static func word(at point: CGPoint) -&gt; String? {
+        let system = AXUIElementCreateSystemWide()
+        var el: AXUIElement?
+        guard AXUIElementCopyElementAtPosition(system, Float(point.x), Float(point.y), &amp;el) == .success,
+              let el else { return nil }
+
+        // 問這個元件：螢幕上這個點是第幾個字元？
+        var p = point
+        guard let pointValue = AXValueCreate(.cgPoint, &amp;p) else { return nil }
+        var rangeRef: CFTypeRef?
+        guard AXUIElementCopyParameterizedAttributeValue(el, kAXRangeForPositionParameterizedAttribute as CFString,
+                                                         pointValue, &amp;rangeRef) == .success,
+              let rangeRef, CFGetTypeID(rangeRef) == AXValueGetTypeID() else { return nil }
+        var hit = CFRange()
+        AXValueGetValue(rangeRef as! AXValue, .cfRange, &amp;hit)
+
+        // 取前後各 40 個字元，再從中間找出完整的單字
+        var window = CFRange(location: max(0, hit.location - 40), length: 80)
+        guard let windowValue = AXValueCreate(.cfRange, &amp;window) else { return nil }
+        var strRef: CFTypeRef?
+        guard AXUIElementCopyParameterizedAttributeValue(el, kAXStringForRangeParameterizedAttribute as CFString,
+                                                         windowValue, &amp;strRef) == .success,
+              let text = strRef as? String else { return nil }
+        return WordPicker.word(in: text, around: hit.location - window.location)
+    }
+}
+
+enum WordPicker {
+    /// 從 index 往左右延伸，只收英文字母、撇號和連字號。
+    static func word(in text: String, around index: Int) -&gt; String? {
+        let chars = Array(text)
+        guard !chars.isEmpty else { return nil }
+        let i = min(max(index, 0), chars.count - 1)
+        func ok(_ c: Character) -&gt; Bool { c.isASCII &amp;&amp; (c.isLetter || c == &quot;&#x27;&quot; || c == &quot;-&quot;) }
+        guard ok(chars[i]) else { return nil }
+        var s = i, e = i
+        while s &gt; 0, ok(chars[s - 1]) { s -= 1 }
+        while e &lt; chars.count - 1, ok(chars[e + 1]) { e += 1 }
+        let w = String(chars[s...e]).trimmingCharacters(in: CharacterSet(charactersIn: &quot;&#x27;-&quot;))
+        return w.count &gt;= 2 ? w : nil
+    }
+}
+</pre></div></details>
+</div></div>
+
+<div class="step"><div class="num">6</div><div>
+  <h3>第二招：截圖辨識 <code>OCR.swift</code></h3>
+  <p>截游標周圍 420×90 點的範圍，在 Retina 螢幕上會用兩倍解析度截，辨識比較準。截圖的正中央就是游標，所以找「框住中心點」的那個字；沒有剛好框住的，就取離中心最近的。離太遠就當作沒找到，免得查到旁邊不相干的字。</p>
+  <details class="src"><summary><code>Sources/PointDict/OCR.swift</code><span class="meta">53 行</span><button class="copy" type="button">複製</button></summary><div class="codebox"><pre>import AppKit
+import ScreenCaptureKit
+import Vision
+
+/// 第二招：讀不到文字（圖片、PDF 掃描檔、遊戲畫面）時，截游標周圍一小塊做文字辨識。
+enum OCR {
+    static let size = CGSize(width: 420, height: 90)
+
+    static func word(at point: CGPoint) async -&gt; String? {
+        guard let image = await capture(around: point) else { return nil }
+        return recognize(image)
+    }
+
+    /// point 是螢幕座標（左上角為原點，跟滑鼠事件同一套）
+    static func capture(around point: CGPoint) async -&gt; CGImage? {
+        guard let content = try? await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true),
+              let display = content.displays.first(where: { $0.frame.contains(point) }) else { return nil }
+        let rect = CGRect(x: point.x - size.width / 2 - display.frame.minX,
+                          y: point.y - size.height / 2 - display.frame.minY,
+                          width: size.width, height: size.height)
+        let config = SCStreamConfiguration()
+        config.sourceRect = rect
+        let scale = NSScreen.screens.first { $0.frame.width == display.frame.width }?.backingScaleFactor ?? 2
+        config.width = Int(size.width * scale)
+        config.height = Int(size.height * scale)
+        config.showsCursor = false
+        let filter = SCContentFilter(display: display, excludingWindows: [])
+        return try? await SCScreenshotManager.captureImage(contentFilter: filter, configuration: config)
+    }
+
+    /// 截圖的正中央就是游標位置，找出框住中心點（或離中心最近）的那個英文字。
+    static func recognize(_ image: CGImage) -&gt; String? {
+        let request = VNRecognizeTextRequest()
+        request.recognitionLevel = .accurate
+        request.recognitionLanguages = [&quot;en-US&quot;]
+        request.usesLanguageCorrection = false
+        try? VNImageRequestHandler(cgImage: image).perform([request])
+
+        let center = CGPoint(x: 0.5, y: 0.5)
+        var best: (word: String, distance: CGFloat)?
+        for observation in request.results ?? [] {
+            guard let candidate = observation.topCandidates(1).first else { continue }
+            let text = candidate.string
+            text.enumerateSubstrings(in: text.startIndex..., options: .byWords) { sub, range, _, _ in
+                guard let sub, let box = try? candidate.boundingBox(for: range)?.boundingBox else { return }
+                let d = box.contains(center) ? 0 : hypot(box.midX - center.x, box.midY - center.y)
+                if best == nil || d &lt; best!.distance { best = (sub, d) }
+            }
+        }
+        guard let best, best.distance &lt; 0.15 else { return nil }
+        return WordPicker.word(in: best.word, around: best.word.count / 2)
+    }
+}
+</pre></div></details>
+</div></div>
+
+<div class="step"><div class="num">7</div><div>
+  <h3>查字典 <code>Dictionary.swift</code></h3>
+  <p>用 <code>@_silgen_name</code> 直接宣告「辭典」App 用的私有函式，這樣就能在 Swift 裡呼叫。三個重點：</p>
+  <ul class="t">
+    <li><b>指定字典</b>：從所有已啟用的字典裡，依名稱挑出譯典通；沒有的話用牛津。</li>
+    <li><b><code>DCSRecordCopyData(record, 1)</code></b>：第二個參數填 1，會拿到連同字典 CSS 的完整 HTML，直接顯示就跟系統「查詢」一樣漂亮。填 3 只會拿到純文字。</li>
+    <li><b>過濾中文詞條</b>：雙向字典會用拼音比對到中文詞條，所以只留詞條本身是英文的結果。</li>
+  </ul>
+  <details class="src"><summary><code>Sources/PointDict/Dictionary.swift</code><span class="meta">45 行</span><button class="copy" type="button">複製</button></summary><div class="codebox"><pre>import CoreServices
+import Foundation
+
+// 系統「辭典」App 用的函式。蘋果沒有公開文件（私有 API），但 macOS 一直都有，
+// 用 @_silgen_name 直接宣告就能呼叫。只能自己用，不能上架 App Store。
+@_silgen_name(&quot;DCSCopyAvailableDictionaries&quot;)
+private func DCSCopyAvailableDictionaries() -&gt; Unmanaged&lt;CFSet&gt;?
+@_silgen_name(&quot;DCSDictionaryGetName&quot;)
+private func DCSDictionaryGetName(_ dictionary: DCSDictionary) -&gt; Unmanaged&lt;CFString&gt;?
+@_silgen_name(&quot;DCSCopyRecordsForSearchString&quot;)
+private func DCSCopyRecordsForSearchString(_ dictionary: DCSDictionary, _ string: CFString,
+                                           _ a: UnsafeRawPointer?, _ b: UnsafeRawPointer?) -&gt; Unmanaged&lt;CFArray&gt;?
+@_silgen_name(&quot;DCSRecordCopyData&quot;)
+private func DCSRecordCopyData(_ record: CFTypeRef, _ version: Int) -&gt; Unmanaged&lt;CFString&gt;?
+@_silgen_name(&quot;DCSRecordGetHeadword&quot;)
+private func DCSRecordGetHeadword(_ record: CFTypeRef) -&gt; Unmanaged&lt;CFString&gt;?
+
+enum Dictionary {
+    /// 依序找第一個有啟用的字典（要先在「辭典」App 的設定裡勾選）
+    static let preferred = [&quot;譯典通英漢雙向字典&quot;, &quot;牛津英汉汉英词典&quot;]
+
+    /// 每次都重新找字典：磁碟快滿時系統可能把字典檔清掉再重新下載，位置會變
+    static func current() -&gt; DCSDictionary? {
+        guard let set = DCSCopyAvailableDictionaries()?.takeRetainedValue() as NSSet? else { return nil }
+        let all = set.allObjects.map { unsafeBitCast($0 as AnyObject, to: DCSDictionary.self) }
+        for name in preferred {
+            if let d = all.first(where: { DCSDictionaryGetName($0)?.takeUnretainedValue() as String? == name }) { return d }
+        }
+        return nil
+    }
+
+    /// 回傳字典自己排好版的 HTML（version 1 會連同字典的 CSS 一起給），排版跟系統「查詢」一樣
+    static func html(for word: String) -&gt; String? {
+        guard let dict = current(),
+              let records = DCSCopyRecordsForSearchString(dict, word as CFString, nil, nil)?
+                .takeRetainedValue() as? [AnyObject] else { return nil }
+        // 只留詞條本身是英文的結果（雙向字典也會用拼音比對到中文詞條）
+        let english = records.filter { r in
+            let head = DCSRecordGetHeadword(r)?.takeUnretainedValue() as String? ?? &quot;&quot;
+            return head.unicodeScalars.allSatisfy { $0.isASCII }
+        }
+        let pages = english.prefix(3).compactMap { DCSRecordCopyData($0, 1)?.takeRetainedValue() as String? }
+        return pages.isEmpty ? nil : pages.joined(separator: &quot;&lt;hr&gt;&quot;)
+    }
+}
+</pre></div></details>
+</div></div>
+
+<div class="step"><div class="num">8</div><div>
+  <h3>小視窗 <code>Popup.swift</code></h3>
+  <p>一個浮在最上層、不會搶走焦點的小視窗，裡面放 WKWebView（系統內建的網頁顯示元件）顯示字典的 HTML。滑鼠事件的座標原點在左上角，視窗的座標原點在左下角，所以要翻過來，並確保視窗不會跑出螢幕。按 <kbd>Esc</kbd> 或點其他地方就關閉。</p>
+  <details class="src"><summary><code>Sources/PointDict/Popup.swift</code><span class="meta">45 行</span><button class="copy" type="button">複製</button></summary><div class="codebox"><pre>import AppKit
+import WebKit
+
+/// 游標旁邊的小視窗。按 Esc 或點別的地方就關掉。
+final class Popup: NSObject {
+    private let panel: NSPanel
+    private let web = WKWebView()
+    private var monitor: Any?
+
+    override init() {
+        panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 420, height: 320),
+                        styleMask: [.titled, .closable, .resizable, .utilityWindow, .nonactivatingPanel],
+                        backing: .buffered, defer: true)
+        super.init()
+        panel.title = &quot;PointDict&quot;
+        panel.level = .floating
+        panel.isReleasedWhenClosed = false
+        panel.contentView = web
+    }
+
+    /// point 是螢幕座標（左上角原點）；AppKit 視窗用左下角原點，要翻過來
+    func show(html: String, near point: CGPoint) {
+        web.loadHTMLString(html, baseURL: nil)
+        let screenHeight = NSScreen.screens.first?.frame.height ?? 0
+        var origin = NSPoint(x: point.x + 12, y: screenHeight - point.y - panel.frame.height - 12)
+        if let visible = NSScreen.screens.first(where: { $0.frame.contains(NSPoint(x: point.x, y: screenHeight - point.y)) })?.visibleFrame {
+            origin.x = min(max(origin.x, visible.minX), visible.maxX - panel.frame.width)
+            origin.y = min(max(origin.y, visible.minY), visible.maxY - panel.frame.height)
+        }
+        panel.setFrameOrigin(origin)
+        panel.orderFrontRegardless()
+
+        if monitor == nil {
+            monitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .keyDown]) { [weak self] event in
+                if event.type == .leftMouseDown || event.keyCode == 53 { self?.close() }  // 53 = Esc
+            }
+        }
+    }
+
+    private func close() {
+        panel.orderOut(nil)
+        if let monitor { NSEvent.removeMonitor(monitor) }
+        monitor = nil
+    }
+}
+</pre></div></details>
+</div></div>
+
+<div class="step"><div class="num">9</div><div>
+  <h3>把全部串起來 <code>AppDelegate.swift</code></h3>
+  <p>建立選單列圖示，啟動時檢查權限，接上快捷鍵和 ⌥ 點擊：先試第一招，讀不到再用第二招。</p>
+  <details class="src"><summary><code>Sources/PointDict/AppDelegate.swift</code><span class="meta">59 行</span><button class="copy" type="button">複製</button></summary><div class="codebox"><pre>import AppKit
+import ApplicationServices
+
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    private var statusItem: NSStatusItem!
+    private let hotKey = HotKey()
+    private let tap = OptionClickTap()
+    private let popup = Popup()
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        statusItem.button?.title = &quot;📖&quot;
+        let menu = NSMenu()
+        menu.addItem(withTitle: &quot;檢查權限&quot;, action: #selector(checkPermissions), keyEquivalent: &quot;&quot;)
+        menu.addItem(.separator())
+        menu.addItem(withTitle: &quot;結束 PointDict&quot;, action: #selector(NSApplication.terminate(_:)), keyEquivalent: &quot;q&quot;)
+        statusItem.menu = menu
+
+        checkPermissions()
+
+        // ⌃⌥D：查游標底下的字
+        hotKey.register { [weak self] in
+            self?.lookUp(at: CGEvent(source: nil)?.location ?? .zero)
+        }
+        // 按住 ⌥ 點單字：AX 讀得到就吃掉這次點擊並查字
+        tap.start { [weak self] point in
+            guard let self else { return false }
+            if let word = TextAtPoint.word(at: point) {
+                DispatchQueue.main.async { self.show(word: word, at: point) }
+                return true
+            }
+            DispatchQueue.main.async { self.lookUpWithOCR(at: point) }
+            return false
+        }
+    }
+
+    @objc func checkPermissions() {
+        let opts = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
+        let ax = AXIsProcessTrustedWithOptions(opts)
+        if !CGPreflightScreenCaptureAccess() { CGRequestScreenCaptureAccess() }
+        NSLog(&quot;PointDict accessibility=\(ax) screen=\(CGPreflightScreenCaptureAccess())&quot;)
+    }
+
+    private func lookUp(at point: CGPoint) {
+        if let word = TextAtPoint.word(at: point) { show(word: word, at: point) }
+        else { lookUpWithOCR(at: point) }
+    }
+
+    private func lookUpWithOCR(at point: CGPoint) {
+        Task { @MainActor in
+            if let word = await OCR.word(at: point) { self.show(word: word, at: point) }
+        }
+    }
+
+    private func show(word: String, at point: CGPoint) {
+        let html = Dictionary.html(for: word) ?? &quot;&lt;p style=&#x27;font:14px -apple-system&#x27;&gt;查不到「\(word)」&lt;/p&gt;&quot;
+        popup.show(html: html, near: point)
+    }
+}
+</pre></div></details>
+</div></div>
+
+<h2 id="install"><span class="n">05</span>編譯安裝</h2>
+<div class="step"><div class="num">1</div><div>
+  <h3>打包腳本 <code>build.sh</code></h3>
+  <p>放在專案最上層（跟 <code>Package.swift</code> 同一層）。它會編譯、包成 <code>PointDict.app</code>、簽章，再裝到「應用程式」資料夾並打開。</p>
+  <details class="src"><summary><code>build.sh</code><span class="meta">43 行</span><button class="copy" type="button">複製</button></summary><div class="codebox"><pre>#!/bin/zsh
+# 編譯 PointDict、包成 .app、簽章，然後裝到 /Applications
+set -euo pipefail
+cd &quot;$(dirname &quot;$0&quot;)&quot;
+
+swift build -c release
+
+APP=build/PointDict.app
+rm -rf &quot;$APP&quot;
+mkdir -p &quot;$APP/Contents/MacOS&quot;
+cp .build/release/PointDict &quot;$APP/Contents/MacOS/PointDict&quot;
+
+cat &gt; &quot;$APP/Contents/Info.plist&quot; &lt;&lt;PLIST
+&lt;?xml version=&quot;1.0&quot; encoding=&quot;UTF-8&quot;?&gt;
+&lt;!DOCTYPE plist PUBLIC &quot;-//Apple//DTD PLIST 1.0//EN&quot; &quot;http://www.apple.com/DTDs/PropertyList-1.0.dtd&quot;&gt;
+&lt;plist version=&quot;1.0&quot;&gt;&lt;dict&gt;
+  &lt;key&gt;CFBundleName&lt;/key&gt;&lt;string&gt;PointDict&lt;/string&gt;
+  &lt;key&gt;CFBundleIdentifier&lt;/key&gt;&lt;string&gt;com.freetempo.pointdict&lt;/string&gt;
+  &lt;key&gt;CFBundleExecutable&lt;/key&gt;&lt;string&gt;PointDict&lt;/string&gt;
+  &lt;key&gt;CFBundlePackageType&lt;/key&gt;&lt;string&gt;APPL&lt;/string&gt;
+  &lt;key&gt;CFBundleShortVersionString&lt;/key&gt;&lt;string&gt;1.0&lt;/string&gt;
+  &lt;key&gt;LSMinimumSystemVersion&lt;/key&gt;&lt;string&gt;14.0&lt;/string&gt;
+  &lt;key&gt;LSUIElement&lt;/key&gt;&lt;true/&gt;
+&lt;/dict&gt;&lt;/plist&gt;
+PLIST
+
+# 有自簽憑證就用它簽：重編之後系統認得是同一個 App，權限不會掉。
+# 沒有的話退回 ad-hoc 簽章（每次重編都要重開權限）。
+CERT=&quot;PointDict Local Signing&quot;
+if security find-identity -p codesigning | grep -q &quot;$CERT&quot;; then
+  codesign --force --sign &quot;$CERT&quot; &quot;$APP&quot;
+else
+  echo &quot;⚠️  找不到「$CERT」憑證，改用 ad-hoc 簽章&quot;
+  codesign --force --sign - &quot;$APP&quot;
+fi
+
+if [[ &quot;${NO_INSTALL:-}&quot; != 1 ]]; then
+  pkill -x PointDict 2&gt;/dev/null || true
+  rm -rf /Applications/PointDict.app
+  cp -R &quot;$APP&quot; /Applications/
+  open /Applications/PointDict.app
+  echo &quot;✅ 已安裝到 /Applications/PointDict.app&quot;
+fi
+</pre></div></details>
+  <div class="codebox"><button class="copy" type="button">複製</button><pre>chmod +x build.sh</pre></div>
+</div></div>
+
+<div class="step"><div class="num">2</div><div>
+  <h3>建一張自簽憑證（建議，只要做一次）</h3>
+  <p>macOS 用簽章認 App。沒有固定的簽章，每次重新編譯，系統都會當成新的 App，「輔助使用」和「螢幕錄製」權限就要重開一次。建一張自己的憑證來簽，就不會有這個問題。</p>
+  <ul class="t">
+    <li>打開「鑰匙圈存取」App（用 Spotlight 搜）。</li>
+    <li>選單列「鑰匙圈存取」→「憑證輔助程式」→「建立憑證…」。</li>
+    <li>名稱填 <code>PointDict Local Signing</code>（要一字不差，<code>build.sh</code> 用這個名字找）。</li>
+    <li>身分類型選「自簽根憑證」，憑證類型選「程式碼簽署」，按「建立」。</li>
+  </ul>
+  <p>系統會說這張憑證「不受信任」，不用理它，也不用改成信任，照樣能用來簽 App。</p>
+</div></div>
+
+<div class="step"><div class="num">3</div><div>
+  <h3>編譯並安裝</h3>
+  <div class="codebox"><button class="copy" type="button">複製</button><pre>cd ~/projects/point-dict
+./build.sh</pre></div>
+  <p>第一次編譯大約 30 秒。看到 <code>✅ 已安裝到 /Applications/PointDict.app</code>，選單列出現 📖 就完成了。如果出現 <code>⚠️ 找不到「PointDict Local Signing」憑證</code>，代表上一步的憑證沒建好或名字不對，App 還是能用，只是每次重編都要重開權限。</p>
+</div></div>
+
+<h2 id="perm"><span class="n">06</span>開權限、開始用</h2>
+<table class="stack">
+  <thead><tr><th style="width:24%">權限</th><th style="width:36%">在哪裡開</th><th>為什麼需要</th></tr></thead>
+  <tbody>
+    <tr><td>輔助使用</td><td>系統設定 → 隱私權與安全性 → 輔助使用 → 打開 PointDict</td><td>攔截 ⌥ 點擊、用第一招讀文字。沒開的話只有 ⌃⌥D 加截圖辨識能用。</td></tr>
+    <tr><td>螢幕與系統錄音</td><td>系統設定 → 隱私權與安全性 → 螢幕與系統錄音 → 打開 PointDict</td><td>第二招截圖辨識。<b>開完要重開 PointDict</b> 才會生效。</td></tr>
+  </tbody>
+</table>
+<p>第一次打開時系統會自動跳出要求權限的視窗，之後也可以從選單列 📖 →「檢查權限」再叫出來。</p>
+<h3>怎麼用</h3>
+<ul class="t">
+  <li>按住 <kbd>⌥</kbd>，點一下英文單字。</li>
+  <li>或把游標停在單字上，按 <kbd>⌃</kbd><kbd>⌥</kbd><kbd>D</kbd>。在圖片、PDF 掃描檔這類點不到文字的地方，用這個最穩。</li>
+  <li>按 <kbd>Esc</kbd> 或點別的地方關掉解釋視窗。</li>
+</ul>
+<h3>開機自動啟動</h3>
+<p>系統設定 → 一般 → 登入項目與延伸功能 → 「登入時打開」按 <b>+</b>，選「應用程式」裡的 PointDict。</p>
+
+<h2 id="trouble"><span class="n">07</span>疑難排解</h2>
+<table class="stack">
+  <thead><tr><th style="width:30%">狀況</th><th>怎麼辦</th></tr></thead>
+  <tbody>
+    <tr><td>⌥ 點擊沒反應</td><td>檢查「輔助使用」有沒有打開。如果是用 ad-hoc 簽章重新編譯過，到「輔助使用」把 PointDict 用 <b>−</b> 移除，再用 <b>+</b> 加回來。</td></tr>
+    <tr><td>圖片上的字查不到</td><td>「螢幕與系統錄音」要打開，而且開完要重開 PointDict。改用 ⌃⌥D 試試看。</td></tr>
+    <tr><td>跳出「查不到」</td><td>先到「辭典」App 確認譯典通有勾選、也查得到這個字。磁碟快滿時，系統可能把字典檔清掉，打開「辭典」App 會重新下載。</td></tr>
+    <tr><td>建立 event tap 失敗</td><td>在終端機執行 <code>log stream --predicate 'eventMessage CONTAINS "PointDict"'</code> 看訊息。通常是「輔助使用」權限還沒開，開完重開 App。</td></tr>
+    <tr><td>某些 App 的 ⌥ 點擊功能被搶走</td><td>例如 VS Code 的 ⌥ 點擊是「多游標」。這些 App 裡改用 ⌃⌥D，或照下一節加上排除名單。</td></tr>
+  </tbody>
+</table>
+
+<h2 id="more"><span class="n">08</span>可以再加的功能</h2>
+<ul class="t">
+  <li><b>排除特定 App</b>：在 <code>OptionClickTap</code> 的回呼開頭，檢查 <code>NSWorkspace.shared.frontmostApplication?.bundleIdentifier</code>。如果是 <code>com.microsoft.VSCode</code> 這類 App，就直接放行。</li>
+  <li><b>選單列右側圖示不要攔</b>：⌥ 點 Wi-Fi、藍牙這些圖示會顯示進階資訊。可以用 AX 查點到的元件，它的 subrole 是 <code>AXMenuExtra</code> 時就放行。</li>
+  <li><b>換字典</b>：改 <code>Dictionary.preferred</code> 陣列，名字要跟「辭典」App 裡顯示的一樣。</li>
+  <li><b>記錄查過的字</b>：在 <code>show(word:at:)</code> 裡把單字和日期加到一個文字檔，之後可以拿來背單字。</li>
+</ul>
+
+<h2 id="verified"><span class="n">09</span>這份教學驗證過什麼</h2>
+<table class="stack">
+  <thead><tr><th style="width:40%">項目</th><th>結果</th></tr></thead>
+  <tbody>
+    <tr><td>全部程式碼編譯</td><td><span class="ok">通過</span>　macOS 26.7.2、Swift 6.4.2，<code>swift build -c release</code> 沒有錯誤</td></tr>
+    <tr><td>build.sh 打包和簽章</td><td><span class="ok">通過</span>　產出 arm64 的 PointDict.app，Info.plist 格式正確</td></tr>
+    <tr><td>查字典</td><td><span class="ok">通過</span>　serendipity、running 回傳含 CSS 的 HTML；亂打的字回傳查無結果</td></tr>
+    <tr><td>挑單字</td><td><span class="ok">通過</span>　quick、state-of-the-art 正確；中文不會被當成單字</td></tr>
+    <tr><td>截圖辨識（OCR）</td><td><span class="ok">通過</span>　在產生的測試圖上，正確挑出正中央的 ephemeral</td></tr>
+    <tr><td>⌥ 點擊、⌃⌥D、小視窗、實際截圖</td><td><span class="no">還沒實測</span>　需要開權限才能跑。到新電腦第一次裝好時，照第 06 節測一次</td></tr>
+  </tbody>
+</table>
+
+<footer>2026-12 從零重新寫成。程式碼可以自由修改使用。</footer>
+</main>
+
+<script>
+(function(){
+  var root=document.documentElement, btn=document.getElementById('themeBtn'), t='light';
+  try{ if(localStorage.getItem('pointdict-theme')==='dark') t='dark'; }catch(e){}
+  function apply(v){ root.setAttribute('data-theme',v); btn.textContent = v==='dark' ? '淺色模式' : '深色模式'; }
+  apply(t);
+  btn.addEventListener('click',function(){ t = t==='dark'?'light':'dark'; apply(t); try{localStorage.setItem('pointdict-theme',t);}catch(e){} });
+  document.querySelectorAll('.copy').forEach(function(b){
+    b.addEventListener('click',function(ev){
+      ev.preventDefault(); ev.stopPropagation();
+      var box=b.closest('details')||b.parentNode, pre=box.querySelector('pre'), clone=pre.cloneNode(true);
+      clone.querySelectorAll('.c').forEach(function(c){ c.remove(); });
+      var txt=clone.textContent.replace(/^\n+/,'');
+      function done(ok){ b.textContent = ok?'已複製':'請手動選取'; setTimeout(function(){ b.textContent='複製'; },1500); }
+      try{ navigator.clipboard.writeText(txt).then(function(){done(true)},function(){done(false)}); }catch(e){ done(false); }
+    });
+  });
+})();
+</script>
+</body>
+</html>
